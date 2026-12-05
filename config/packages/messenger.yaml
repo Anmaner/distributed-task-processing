@@ -1,0 +1,43 @@
+framework:
+    messenger:
+        # Повідомлення, які не вдалося обробити після всіх спроб, потрапляють сюди.
+        failure_transport: failed
+
+        buses:
+            messenger.bus.default:
+                middleware:
+                    # Воркер працює годинами, тому перевіряємо з'єднання з БД перед кожним повідомленням.
+                    - doctrine_ping_connection
+                    - doctrine_close_connection
+
+        transports:
+            async:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    exchange:
+                        name: chunks
+                        type: direct
+                    queues:
+                        chunks: ~
+                retry_strategy:
+                    max_retries: 3
+                    delay: 500
+                    multiplier: 2
+            failed:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    exchange:
+                        name: failed
+                        type: direct
+                    queues:
+                        failed: ~
+
+        routing:
+            App\Message\ProcessChunk: async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                async: 'in-memory://'
+                failed: 'in-memory://'
